@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -6,25 +6,23 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://photos.travel-yolo.local https://thumbs.travel-yolo.local; media-src 'self' https://photos.travel-yolo.local; object-src 'none'; base-uri 'none'; frame-src 'none'">
   <title>travel-yolo</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="upgrade.css">
+  <link rel="stylesheet" href="album.css">
+  <link rel="stylesheet" href="journey.css">
   <script src="app.js" type="module"></script>
 </head>
 <body>
-  <div id="intro" role="presentation">
-    <canvas id="horizon" aria-hidden="true"></canvas>
-    <div class="skyGlints" aria-hidden="true"><i></i><i></i><i></i></div>
-    <canvas id="journey" aria-hidden="true"></canvas>
-    <div class="flight">
-      <svg class="heroMark" viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><defs><linearGradient id="flyBlue" x1=".1" x2=".8" y2="1"><stop stop-color="#3eafff"/><stop offset=".6" stop-color="#1263ee"/><stop offset="1" stop-color="#243dc1"/></linearGradient><linearGradient id="flyIce" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#77efff"/></linearGradient></defs><rect class="markBase" x="1" y="1" width="98" height="98" rx="24" fill="url(#flyBlue)"/><path class="letterF" fill="#fff" d="M22 22H43L48 34H34L32 44H49L46 56H29L25 78H11Z"/><path class="letterY" fill="url(#flyIce)" d="M46 22H60L67 40L80 22H95L71 54L66 78H52L57 53Z"/></svg>
-      <div class="wordmark">travel-yolo<span>-f</span></div>
-      <strong class="tagline">地球<span>Online</span>，由你记录</strong>
+  <div id="intro" aria-label="开场动画" role="region">
+    <canvas class="wordmark" width="720" height="340" aria-label="travel-yolo">travel-yolo</canvas>
+    <div class="flightFoot">
+      <div class="flightProgress" aria-hidden="true"></div>
+      <button id="skip">跳过<kbd>Esc</kbd></button>
     </div>
   </div>
   <canvas id="stars"></canvas>
   <header>
-    <button id="brand" title="返回地球">travel-yolo</button>
+    <button id="brand" title="返回地球">travel-<span>yolo</span></button>
     <div id="finder">
-      <div class="search"><i data-icon="search"></i><input id="search" placeholder="搜索城市" maxlength="70" autocomplete="off" spellcheck="false" aria-label="搜索城市" role="combobox" aria-controls="results" aria-expanded="false"><kbd>/</kbd><button id="clear" title="关闭搜索" hidden><i data-icon="x"></i></button></div>
+      <div class="search"><i data-icon="search"></i><input id="search" placeholder="搜索城市或地点" maxlength="70" autocomplete="off" spellcheck="false" aria-label="搜索城市" role="combobox" aria-controls="results" aria-expanded="false"><kbd>/</kbd><button id="clear" title="关闭搜索" hidden><i data-icon="x"></i></button></div>
       <section id="suggestions" hidden>
         <div id="searchTitle"></div>
         <div id="results" role="listbox"></div>
@@ -33,43 +31,76 @@
       </section>
     </div>
     <div class="headActions">
-      <button id="albumBtn"><i data-icon="photos"></i><span>我的相册</span></button>
-      <button id="import" title="选择照片或视频" class="primary"><i data-icon="plus"></i>导入</button>
+      <button id="albumBtn" title="我的相册"><i data-icon="photos"></i><span>我的相册</span></button>
+      <button id="import" title="选择照片或视频"><i data-icon="addPhoto"></i>导入</button>
     </div>
   </header>
   <main id="atlas">
     <div id="stage" aria-label="三维地球，拖动旋转，滚轮缩放，点击选城市">
       <canvas id="sphere"></canvas><canvas id="geography"></canvas>
       <div id="pins"></div><div class="pin" id="hover" hidden><span></span></div>
-      <div id="loading">正在加载地球…</div>
+      <div id="loading" role="status">正在加载地球…</div>
     </div>
+    <aside id="logbook" aria-label="旅行足迹">
+      <div class="logTop">
+        <button id="count" title="打开我的相册"><i data-icon="route"></i>旅行足迹</button>
+        <button id="fold" aria-controls="logDetails" aria-expanded="true" title="收起足迹"><i data-icon="up"></i></button>
+      </div>
+      <div id="logDetails">
+        <div id="stats">
+          <button id="cityStat"><strong id="countCities">0</strong>城市</button>
+          <button id="photoStat"><strong id="countPhotos">0</strong>照片</button>
+          <button id="videoStat"><strong id="countVideos">0</strong>视频</button>
+        </div>
+        <div id="firstTrip">
+          <div id="postcards" aria-hidden="true"></div>
+          <button id="firstCity">点亮第一座城市<i data-icon="right"></i></button>
+        </div>
+        <div id="recent" hidden>
+          <div class="recentHead">最近添加<button id="allCities">全部<i data-icon="right"></i></button></div>
+          <div id="recentCities"></div>
+        </div>
+      </div>
+    </aside>
     <aside id="panel" hidden>
       <div class="panelTop"><div><h1 id="cityName"></h1><p id="region"></p></div><button id="closeCity" class="icon" title="关闭"><i data-icon="x"></i></button></div>
+      <p id="cityLocation" class="location"><i data-icon="pin"></i><span></span></p>
       <button id="addCityPhotos" class="primary"><i data-icon="plus"></i>导入照片或视频</button>
       <div id="cityMeta"><span id="cityCount"></span><button id="more">查看全部<i data-icon="right"></i></button></div>
       <div id="previews"></div>
-      <div id="noPhotos"><i data-icon="image"></i><span>还没有照片或视频</span><small>导入后，城市会在地图上亮起蓝点</small></div>
+      <div id="noPhotos"><i data-icon="photos"></i><span>这里还没有影像</span><small>导入照片或视频，在地球上点亮这座城市</small></div>
     </aside>
     <div id="viewOptions" hidden>
+      <h2>显示设置</h2>
       <label>国界线<input type="checkbox" id="borders"></label>
       <label>国家名称<input type="checkbox" id="labels"></label>
-      <button id="quiet">只看地球<kbd>H</kbd></button>
-      <small>按 Esc 或双击恢复界面</small>
+      <label>启动时播放动画<input type="checkbox" id="playOnStart"></label>
+      <button id="replay"><i data-icon="play"></i>重播开场动画</button>
+      <small id="motionNote" hidden>已跟随系统减少动态效果</small>
     </div>
-    <div id="tools">
-      <button id="options" title="地图显示" aria-expanded="false"><i data-icon="layers"></i></button>
-      <button id="full" title="全屏 (F11)"><i data-icon="expand"></i></button>
-      <button id="light" title="切换夜景"></button>
-      <button id="reset" title="重置视角"><i data-icon="locate"></i></button>
-      <div><button id="plus" title="放大"><i data-icon="plus"></i></button><button id="minus" title="缩小"><i data-icon="minus"></i></button></div>
+    <div id="tools" role="group" aria-label="地图工具">
+      <div>
+        <button id="options" title="显示设置" aria-controls="viewOptions" aria-expanded="false"><i data-icon="layers"></i></button>
+        <button id="light" title="切换夜景"></button>
+        <button id="full" title="全屏 (F11)"><i data-icon="expand"></i></button>
+      </div>
+      <div>
+        <button id="reset" title="重置视角"><i data-icon="locate"></i></button>
+        <button id="plus" title="放大"><i data-icon="plus"></i></button>
+        <span id="zoomValue">1×</span>
+        <button id="minus" title="缩小"><i data-icon="minus"></i></button>
+      </div>
     </div>
-    <div id="hint"><span><i data-icon="drag"></i>拖动旋转</span><span><i data-icon="mouse"></i>滚轮缩放</span><span><i data-icon="pointer"></i>点击选城</span></div>
-    <div id="stats"><button id="count" title="打开我的相册"><i data-icon="pin"></i><span id="countCities">0 座城市</span><b></b><span id="countPhotos">0 张照片</span></button></div>
+    <footer>
+      <div class="location" title="视野中心经纬度"><i data-icon="crosshair"></i><span id="centerCoord"></span></div>
+      <div id="hint"><span><i data-icon="drag"></i>拖动旋转</span><span><i data-icon="mouse"></i>滚轮缩放</span><span><i data-icon="pointer"></i>点击选城</span></div>
+      <button id="quiet" title="按 Esc 或双击恢复界面"><i data-icon="eye"></i>只看地球<kbd>H</kbd></button>
+    </footer>
     <div id="placing" hidden><i data-icon="pin"></i>点击地球，标记旅行地点<button id="cancelPlace">取消</button></div>
   </main>
   <section id="album" hidden>
     <div class="albumHead">
-      <h1>我的相册</h1>
+      <div><h1>我的相册</h1><p id="albumSummary"></p></div>
       <div class="storage"><button id="backup"><i data-icon="save"></i>保存备份</button><button id="recover"><i data-icon="restore"></i>导入备份</button>
       <button id="folder" title="在文件资源管理器打开 data 文件夹"><i data-icon="folder"></i>数据文件夹</button></div>
     </div>
@@ -94,7 +125,7 @@
       <button id="exitSelection">取消</button>
     </div>
     <div id="gallery"></div>
-    <div id="empty"><i data-icon="photos"></i><h2></h2><button id="toMap" class="primary">去地球选城市</button></div>
+    <div id="empty"><i data-icon="photos"></i><h2></h2><p id="emptyTip"></p><button id="toMap" class="primary">去地球选城市</button></div>
   </section>
   <dialog id="newCity">
     <form id="create">
@@ -118,7 +149,8 @@
     <div id="imageBox"><video id="player" controls playsinline preload="metadata" hidden></video><img id="original" alt="照片预览"><span hidden id="unavailable">无法显示照片，请检查数据文件夹。</span></div>
     <button id="prev" class="icon" title="上一张 (←)"><i data-icon="left"></i></button>
     <button id="next" class="icon" title="下一张 (→)"><i data-icon="right"></i></button>
-    <div id="position"></div>
+    <nav id="filmstrip" aria-label="同城影像" hidden></nav>
+    <div id="position" aria-live="polite"></div>
   </dialog>
   <dialog id="confirm"><h2>将照片移出相册？</h2><p>文件仍保存在本机，可从相册的「已移除」恢复。</p><div class="dialogActions"><button id="keep">取消</button><button id="remove" class="danger">移除</button></div></dialog>
   <dialog id="transfer"><h2></h2><p></p><div class="dialogActions"><button id="cancelTransfer">取消</button><button class="primary" id="startTransfer"></button></div></dialog>

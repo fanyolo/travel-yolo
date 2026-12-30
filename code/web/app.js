@@ -1,20 +1,37 @@
-﻿import {Earth, stars} from './earth.js';
-import {startJourney} from './journey.js';
+import {Earth, stars} from './earth.js';
+import {setupIntro} from './journey.js';
 
 const $=id=>document.getElementById(id);
 const paths={
+ addPhoto:'M20.5 11v6.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3v-11a3 3 0 0 1 3-3H13M4 17l4.4-4.3a1.6 1.6 0 0 1 2.2 0l2.1 2 1.5-1.4a1.6 1.6 0 0 1 2.2 0l4.1 4M10 8a1.2 1.2 0 1 1-2.4 0A1.2 1.2 0 1 1 10 8ZM18.5 2v6M15.5 5h6',
+ route:[
+   'M8 5.7 2.5 8v12.8l6.3-2.5 6.4 2.5 6.3-2.5v-6M8.8 11v7.3M15.2 16.5v4.3',
+   'M19.7 6.7c0 3.2-4.5 6.8-4.5 6.8s-4.5-3.6-4.5-6.8a4.5 4.5 0 0 1 9 0ZM15.2 6.7h.01'
+ ],
+ up:'m6 15 6-6 6 6',
+ crosshair:'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 1 1 17 0ZM12 1v5m0 12v5M1 12h5m12 0h5M12 12h.01',
+ eye:'M2 12S6 5 12 5 22 12 22 12 18 19 12 19 2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
  select:'M8 12l3 3 6-7M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z',
  check:'M4 12l5 5L20 6',
- layers:'M12 3l10 5-10 5L2 8ZM2 12l10 5 10-5M2 16l10 5 10-5',
- expand:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
- contract:'M9 3V9H3M21 9H15V3M15 21V15H21M3 15H9V21',
+ layers:[
+   'm2.5 12.2 9.5 4.7 9.5-4.7M2.5 16.6l9.5 4.7 9.5-4.7',
+   'M12 2.7 21.5 7.4 12 12.1 2.5 7.4Z'
+ ],
+ expand:['M3 9V5a2 2 0 0 1 2-2h4m6 18h4a2 2 0 0 0 2-2v-4','M15 3h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4'],
+ contract:['M9 3v4a2 2 0 0 1-2 2H3m18 6h-4a2 2 0 0 0-2 2v4','M15 3v4a2 2 0 0 0 2 2h4M3 15h4a2 2 0 0 1 2 2v4'],
  save:'M12 3V15M7 10l5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3',
  play:'M7 4l12 8-12 8Z',
  search:'M17 10.5a6.8 6.8 0 1 1-13.6 0 6.8 6.8 0 0 1 13.6 0ZM15.5 15.5 21 21',
- x:'M6 6 18 18M18 6 6 18',plus:'M5 12H19M12 5V19',minus:'M5 12H19',
- photos:'M5 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2M5 7h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM3 18l4.5-4 3.4 3 2.3-2 3.8 3M12.5 11.7h.1',
+ x:'M6 6 18 18M18 6 6 18',plus:'M4 12H20M12 4V20',minus:'M4 12H20',
+ photos:[
+   'M6.5 3h12A2.5 2.5 0 0 1 21 5.5V17M5.5 7H14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H5.5a3 3 0 0 1-3-3v-8a3 3 0 0 1 3-3Z',
+   'm3 17.5 3.6-3.6a1.4 1.4 0 0 1 2 0l2.2 2.2 1.6-1.6a1.4 1.4 0 0 1 2 0l2.1 2.1M12.5 11h.01'
+ ],
  image:'M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM3 17l5-5 4 4 3-3 6 6M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
- locate:'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM12 2V5M12 19V22M2 12H5M19 12H22M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+ locate:[
+   'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0ZM10 10l-2.6 6.6L14 14',
+   'M10 10l6.6-2.6L14 14Z'
+ ],
  pin:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 1 1 14 0ZM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z',
  mouse:'M5.5 9a6.5 6.5 0 0 1 13 0v6a6.5 6.5 0 0 1-13 0ZM12 7v3',
  pointer:'M4 3l6.6 17 2.5-7 7-2.5ZM14 14l6 6',
@@ -24,11 +41,22 @@ const paths={
  folder:'M3 6q0-2 2-2H9l3 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2ZM3 10H21',
  back:'M4 12H20M11 5l-7 7 7 7',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
  restore:'M3 11a9 9 0 1 1 2 7M3 4v7h7',
- sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 1v2M12 21v2M1 12h2M21 12h2M4 4l1.5 1.5M18.5 18.5 20 20M4 20l1.5-1.5M18.5 5.5 20 4',
- moon:'M21 13A9 9 0 1 1 11 3a7.4 7.4 0 0 0 10 10Z',
- globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12H22M12 2C6 7 6 17 12 22 18 17 18 7 12 2Z'
+ sun:[
+   'M12 1.7V4m0 16v2.3M1.7 12H4m16 0h2.3M4.7 4.7l1.6 1.6m11.4 11.4 1.6 1.6M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6',
+   'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z'
+ ],
+ moon:[
+   'M21.1 13.4A9.3 9.3 0 1 1 10.6 2.9a7.9 7.9 0 0 0 10.5 10.5Z',
+   'M17.8 2.8q.45 3.2 3.4 3.5-2.95.3-3.4 3.5-.45-3.2-3.4-3.5 2.95-.3 3.4-3.5Z'
+ ],
+ globe:['M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0Z','M3 12h18M12 2.5c-5.6 5.7-5.6 13.3 0 19 5.6-5.7 5.6-13.3 0-19Z']
 };
-const icon=name=>`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[name]}"/></svg>`;
+const icon=name=>{
+  const shape=paths[name];
+  const [main,detail]=Array.isArray(shape)?shape:[shape];
+  const accent=detail?`<path class="iconDetail" d="${detail}"/>`:'';
+  return `<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${main}"/>${accent}</svg>`;
+};
 for(const el of document.querySelectorAll('[data-icon]')) el.innerHTML=icon(el.dataset.icon);
 const el=(tag,content,cls)=>{
   const node=document.createElement(tag);
@@ -40,18 +68,13 @@ const listen=(id,fn)=>$(id).onclick=fn;
 const host=window.chrome?.webview;
 const send=(op,data={})=>host?host.postMessage({op,...data}):toast('请双击 travel-yolo.exe 使用本地相册');
 let notice,fullscreen=false,quietEnteredFull=false;
-const finishIntro=()=>{$('intro').hidden=true};
-$('intro').onclick=finishIntro;
-$('intro').addEventListener('animationend',e=>{if(e.animationName==='takeoff')finishIntro()});
-if(matchMedia('(prefers-reduced-motion: reduce)').matches)finishIntro();
-setTimeout(finishIntro,9000);
-if(!$('intro').hidden)startJourney($('journey'), $('intro').getAnimations().find(a=>a.animationName==='takeoff'));
 const video=p=>/\.(mp4|mov|m4v|webm)$/i.test(p.file);
 const mediaCount=items=>{
   const videos=items.filter(video).length,photos=items.length-videos;
   return [photos||!videos?photos+' 张照片':'', videos?videos+' 段视频':''].filter(Boolean).join(' · ');
 };
-let catalogue=new Map();
+let catalogue=new Map(),cityMedia=new Map();
+let nearView=false;
 function toast(text,ms=3000){
   clearTimeout(notice);$('toast').textContent=text;$('toast').hidden=false;
   notice=setTimeout(()=>$('toast').hidden=true,ms);
@@ -83,9 +106,35 @@ function nearby(point,r,click) {
   return found&&cityInfo(found);
 }
 
+function groupByCity(items){
+  const groups=new Map();
+  for(const p of items){
+    if(!groups.has(p.city.id))groups.set(p.city.id,[]);
+    groups.get(p.city.id).push(p);
+  }
+  return groups;
+}
+
 const earth=new Earth($('stage'),{
   placing:()=>placing,nearby,
-  zoom:z=>{$('minus').disabled=z<=.701;$('plus').disabled=z>=17.999},
+  preview:(label,city)=>{
+    const items=cityMedia.get(city.id);
+    if(!items){label.textContent=city.name;return}
+    label.replaceChildren(coverFor(items),el('strong',city.name),el('small',mediaCount(items)));
+  },
+  zoom:(z,lat,lon)=>{
+    // Temporary folding at high zoom never changes the saved overview preference.
+    if((!nearView&&z>1.38)||(nearView&&z<1.2)){
+      nearView=!nearView;
+      foldLog(nearView || localStorage.getItem('foldLog')==='1');
+    }
+    $('minus').disabled=z<=.701;
+    $('plus').disabled=z>=17.999;
+    const zoom=Number(z.toFixed(z<2?2:1))+'×';
+    if($('zoomValue').textContent!==zoom)$('zoomValue').textContent=zoom;
+    const where=Math.abs(lat).toFixed(2)+'°'+(lat<0?'S':'N')+'   '+Math.abs(lon).toFixed(2)+'°'+(lon<0?'W':'E');
+    if($('centerCoord').textContent!==where)$('centerCoord').textContent=where;
+  },
   pick:hit=>{
     hideSearch();
     if(!hit){if(!placing)closeCity();return}
@@ -115,11 +164,13 @@ function selectCity(city,doImport=false){
 }
 function renderPanel(){
   if(!selected)return;
-  const photos=available.filter(p=>p.city.id===selected.id);
+  const photos=cityMedia.get(selected.id)||[];
   $('atlas').classList.add('open');
   $('panel').hidden=false;
   $('cityName').textContent=selected.name;
-  $('region').textContent=selected.region||coord(selected);
+  $('region').hidden=!selected.region;
+  $('region').textContent=selected.region;
+  $('cityLocation').querySelector('span').textContent=coord(selected);
   $('cityMeta').hidden=!photos.length;$('noPhotos').hidden=!!photos.length;
   $('cityCount').textContent=mediaCount(photos);
   clearClips($('previews'));
@@ -155,6 +206,7 @@ listen('plus',()=>earth.scale(1.38));
 listen('minus',()=>earth.scale(1/1.38));
 function lightIcon(){
   $('light').innerHTML=icon(earth.night?'sun':'moon');
+  $('light').setAttribute('aria-pressed',earth.night);
   $('light').title=earth.night?'切换日景':'切换夜景';
 }
 lightIcon();listen('light',()=>{earth.toggleNight();lightIcon()});
@@ -184,6 +236,24 @@ listen('full',()=>send('fullscreen'));
 listen('quiet',()=>quiet(true));
 $('stage').ondblclick=()=>{if(earth.quiet)quiet(false)};
 const search=$('search');
+listen('firstCity',()=>{
+  search.focus();
+  if($('suggestions').hidden)suggest();
+});
+listen('allCities',()=>showAlbum());
+listen('cityStat',()=>showAlbum());
+listen('photoStat',()=>showAlbum('', 'photo'));
+listen('videoStat',()=>showAlbum('', 'video'));
+function foldLog(folded){
+  $('logDetails').hidden=folded;
+  $('fold').setAttribute('aria-expanded',String(!folded));
+  $('fold').title=folded?'展开足迹':'收起足迹';
+}
+foldLog(localStorage.getItem('foldLog')==='1');
+listen('fold',()=>{
+  foldLog(!$('logDetails').hidden);
+  if(!nearView)localStorage.setItem('foldLog',$('logDetails').hidden?'1':'0');
+});
 function suggest(){
   const q=clean(search.value.trim().replace(/市$/,''));
   if(q){
@@ -268,12 +338,12 @@ function showAtlas(){
   $('albumBtn').innerHTML=icon('photos')+'<span>我的相册</span>';
   $('albumBtn').title='我的相册';earth.resize();
 }
-function showAlbum(city=''){
+function showAlbum(city='',category='all'){
   hideSearch();showOptions(false);setPlacing(false);earth.cancel();
   $('atlas').hidden=true;$('album').hidden=false;
   $('albumBtn').innerHTML=icon('globe')+'<span>返回地球</span>';
   $('albumBtn').title='返回地球';
-  filter='all';galleryCity=city;
+  filter=category;galleryCity=city;
   renderAlbum();$('album').scrollTop=0;
 }
 const src=path=>{
@@ -376,7 +446,10 @@ function tile(p,photos,small=false){
 function renderAlbum(){
   if($('album').hidden)return;
   if(choosing)setChoosing(false);
-  for(const b of $('filters').children)b.classList.toggle('active',b.dataset.filter===filter);
+  for(const b of $('filters').children){
+    b.classList.toggle('active',b.dataset.filter===filter);
+    b.setAttribute('aria-pressed',b.dataset.filter===filter);
+  }
   const pool=filter==='removed'?library.filter(p=>p.removed):available;
   const cities=unique(pool.map(p=>p.city));
   if(!cities.find(c=>c.id===galleryCity))galleryCity='';
@@ -385,15 +458,15 @@ function renderAlbum(){
   shown=pool.filter(p=>(!galleryCity||p.city.id===galleryCity)&&(filter!=='favorite'||p.favorite)
     &&(filter!=='photo'||!video(p))&&(filter!=='video'||video(p)));
   clearClips($('gallery'));
-  const groups=new Map();
-  for(const p of shown){
-    if(!groups.has(p.city.id))groups.set(p.city.id,[]);
-    groups.get(p.city.id).push(p);
-  }
+  const groups=groupByCity(shown);
+  $('albumSummary').hidden=!shown.length;
+  $('albumSummary').textContent=groups.size+' 个地点 · '+mediaCount(shown);
   $('gallery').replaceChildren(...Array.from(groups.values(),items=>{
     const section=el('section',null,'group'),city=items[0].city;
     const title=el('button',null,'groupTitle');
-    title.innerHTML=icon('pin');title.append(el('strong',city.name),el('small',city.region||coord(city)));
+    title.title=city.name+' · '+coord(city);
+    title.innerHTML=icon('pin');
+    title.append(el('strong',city.name),el('small',city.region||'自定义地点'));
     title.onclick=()=>selectCity(city);
     const grid=el('div',null,'mediaGrid');
     grid.append(...items.map(p=>tile(p,items)));
@@ -404,10 +477,49 @@ function renderAlbum(){
   }));
   $('choose').disabled=!shown.length;
   $('empty').hidden=!!shown.length;$('toMap').hidden=filter!=='all';
-  $('empty').querySelector('h2').textContent={all:'选择一座城市，导入照片或视频',favorite:'还没有收藏',photo:'还没有照片',video:'还没有视频',removed:'没有已移除的文件'}[filter];
+  $('empty').querySelector('h2').textContent={all:'还没有旅行记录',favorite:'还没有收藏',photo:'还没有照片',video:'还没有视频',removed:'没有已移除的文件'}[filter];
+  $('emptyTip').textContent={
+    all:'选一座城市，导入旅途中的照片或视频。',
+    favorite:'预览时点击爱心，就能在这里找到喜欢的影像。',
+    photo:galleryCity?'试试切换城市，或为这座城市导入照片。':'导入的照片会按城市整理在这里。',
+    video:galleryCity?'试试切换城市，或为这座城市导入视频。':'导入的视频会按城市整理在这里。',
+    removed:'移除的文件可在这里恢复或彻底删除。'
+  }[filter];
 }
 $('cities').onchange=()=>{galleryCity=$('cities').value;renderAlbum()};
 for(const btn of $('filters').children)btn.onclick=()=>{filter=btn.dataset.filter;renderAlbum()};
+function coverFor(items){
+  const cover=el('i',null,'cover');
+  const photo=items.find(p=>!video(p));
+  cover.innerHTML=icon(photo?'image':'play');
+  if(photo){
+    const img=el('img');img.alt='';
+    img.onerror=()=>img.remove();
+    img.src=src(photo.thumb);
+    cover.append(img);
+  }
+  return cover;
+}
+function updateFilmstrip(index){
+  const strip=$('filmstrip'),total=sequence.length;
+  const keepFocus=strip.contains(document.activeElement);
+  strip.hidden=total<2;
+  strip.replaceChildren();
+  if(strip.hidden)return;
+  // A fixed window of thumbnails keeps large city albums cheap to browse.
+  const first=Math.max(0,Math.min(total-7,index-3));
+  const frames=sequence.slice(first,first+7).map((item,i)=>{
+    const frame=el('button');
+    frame.title=item.name;
+    frame.setAttribute('aria-label','第 '+(first+i+1)+' 项，'+item.name);
+    frame.setAttribute('aria-current',String(first+i===index));
+    frame.append(coverFor([item]));
+    frame.onclick=()=>openPhoto(item,sequence);
+    return frame;
+  });
+  strip.append(...frames);
+  if(keepFocus)frames[index-first].focus({preventScroll:true});
+}
 function openPhoto(p,photos){
   current=p;sequence=photos;
   if(!$('viewer').open)$('viewer').showModal();
@@ -427,7 +539,9 @@ function openPhoto(p,photos){
     };
     node.src=uri;
   }
-  $('position').textContent=`${photos.findIndex(a=>a.id===p.id)+1} / ${photos.length}`;
+  const index=photos.findIndex(a=>a.id===p.id);
+  $('position').textContent=`${index+1} / ${photos.length}`;
+  updateFilmstrip(index);
   $('love').classList.toggle('liked',p.favorite);$('love').title=p.favorite?'取消收藏':'收藏';
   $('prev').hidden=$('next').hidden=photos.length<2;
   $('trash').hidden=$('love').hidden=p.removed;$('restore').hidden=$('purge').hidden=!p.removed;
@@ -446,7 +560,7 @@ listen('closeViewer',()=>$('viewer').close());
 $('viewer').onclose=()=>{
   // A queued close event may arrive after another photo was opened.
   if($('viewer').open)return;
-  current=null;stopMedia();
+  current=null;sequence=[];$('filmstrip').replaceChildren();stopMedia();
 };
 listen('showCity',()=>{const city=current.city;$('viewer').close();selectCity(city)});
 listen('love',()=>send('favorite',{id:current.id}));
@@ -476,15 +590,36 @@ listen('remove',()=>{
 });
 listen('restore',()=>send('restore',{id:current.id}));
 
+function renderLog(){
+  const videoCount=available.filter(video).length;
+  $('countCities').textContent=visited.length;
+  $('countPhotos').textContent=available.length-videoCount;
+  $('countVideos').textContent=videoCount;
+  for(const n of $('stats').querySelectorAll('strong'))n.classList.toggle('long',n.textContent.length>4);
+  $('firstTrip').hidden=!!available.length;
+  $('recent').hidden=!available.length;
+  // The catalogue is newest first. Reuse only existing thumbnails for this short list.
+  $('recentCities').replaceChildren(...visited.slice(0,3).map(city=>{
+    const items=cityMedia.get(city.id),btn=el('button');
+    btn.title='定位到'+city.name;
+    const label=el('span');
+    label.append(el('strong',city.name),el('small',mediaCount(items)));
+    btn.append(coverFor(items),label);
+    btn.insertAdjacentHTML('beforeend',icon('right'));
+    btn.onclick=()=>selectCity(city);
+    return btn;
+  }));
+}
 function update(photos,report){
   for(const p of photos){
     const canonical=catalogue.get(p.city.id);
     if(canonical)p.city=cityInfo(canonical);
   }
   library=photos.sort((a,b)=>b.added.localeCompare(a.added));
-  available=library.filter(p=>!p.removed);visited=unique(available.map(p=>p.city));
-  $('countCities').textContent=visited.length+' 座城市';
-  $('countPhotos').textContent=mediaCount(available);
+  available=library.filter(p=>!p.removed);
+  cityMedia=groupByCity(available);
+  visited=Array.from(cityMedia.values(),items=>items[0].city);
+  renderLog();
   if(report){
     let msg=`已导入 ${report.added} 个文件`;
     if(report.skipped)msg+=`，跳过 ${report.skipped} 个重复文件`;
@@ -505,6 +640,8 @@ function update(photos,report){
   }
   document.body.dataset.count=available.length;
 }
+const intro=setupIntro(earth);
+listen('replay',()=>{showOptions(false);intro.play()});
 host?.addEventListener('message',({data})=>{
   if(data.type==='fullscreen'){
     fullscreen=data.active;
@@ -523,7 +660,7 @@ host?.addEventListener('message',({data})=>{
   }
 });
 document.addEventListener('keydown',e=>{
-  if(!$('intro').hidden){finishIntro();e.preventDefault();return}
+  if(!$('intro').hidden){intro.finish();e.preventDefault();return}
   if(e.isComposing||!$('busy').hidden||$('confirm').open||$('newCity').open||$('transfer').open)return;
   if(earth.quiet){
     if(e.repeat)return;
@@ -561,15 +698,35 @@ document.addEventListener('keydown',e=>{
   }
 });
 function drawStars(){stars($('stars'))}
-drawStars();window.addEventListener('resize',drawStars);
-send('init');
-Promise.all([
-  fetch('assets/cities.json').then(r=>r.json()).then(rows=>{
-    database=rows.map(([id,name,region,lat,lon,en,rank])=>({id,name,region,lat,lon,key:clean(name),english:clean(en),rank}));
-    catalogue=new Map(database.map(c=>[c.id,c]));
-    if(library.length)update(library);
-    if(!$('suggestions').hidden)suggest();
-  }),
-  earth.init()
-]).then(()=>{$('loading').hidden=true;document.body.dataset.ready='true'})
-.catch(error=>{$('loading').textContent='加载失败，请检查 code 文件夹';document.body.dataset.error=String(error)});
+async function loadCities(){
+  const response=await fetch('assets/cities.json');
+  const rows=await response.json();
+  // Build the lookup in short batches to keep keyboard and skip input responsive.
+  const cities=[],lookup=new Map();
+  for(let i=0;i<rows.length;i++){
+    const [id,name,region,lat,lon,en,rank]=rows[i];
+    const city={id,name,region,lat,lon,key:clean(name),english:clean(en),rank};
+    cities.push(city);
+    lookup.set(id,city);
+    if(i%2048===2047)await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  database=cities;
+  catalogue=lookup;
+  if(library.length)update(library);
+  if(!$('suggestions').hidden)suggest();
+}
+async function start(){
+  // Let the opening screen paint before uploading the globe textures.
+  if(!$('intro').hidden)await new Promise(resolve=>requestAnimationFrame(resolve));
+  drawStars();
+  window.addEventListener('resize',drawStars);
+  if(host)send('init');
+  else renderLog();
+  await Promise.all([loadCities(),earth.init()]);
+  $('loading').hidden=true;
+  document.body.dataset.ready='true';
+}
+start().catch(error=>{
+  $('loading').textContent='加载失败，请检查 code 文件夹';
+  document.body.dataset.error=String(error);
+}).finally(intro.ready);

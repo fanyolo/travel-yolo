@@ -10,7 +10,7 @@ if not exe.is_file():
 paths=[root/'README.md',root/'使用说明.md']
 for base in ['code','code/tools','code/web','code/runtime','code/web/assets']:
     paths.extend(p for p in (root/base).iterdir() if p.is_file() and p.suffix.lower() in {
-        '.cs','.ps1','.md','.py','.ico','.manifest','.js','.css','.html','.json','.jpg','.png','.dll','.txt'})
+        '.cs','.ps1','.md','.py','.ico','.manifest','.js','.css','.html','.json','.jpg','.png','.vol','.dll','.txt'})
 for name in ['day','night']:
     paths.extend(root/'code/web/assets/tiles'/name/(str(i)+'.jpg') for i in range(200))
 temp=target.with_suffix('.zip.tmp')

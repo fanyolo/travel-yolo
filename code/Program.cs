@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Diagnostics;
 using System.IO;
@@ -152,6 +152,7 @@ namespace TravelYolo
                 core.NewWindowRequested += (s, e) => { e.Handled = true; };
                 core.WebMessageReceived += Receive;
 #if TEST
+                await InstallIntroProbe(core);
                 core.NavigationCompleted += RunTests;
 #endif
                 core.Navigate(AppUrl);

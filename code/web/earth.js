@@ -1,143 +1,9 @@
-﻿import {tiles,Layers} from './layers.js';
+import {Layers} from './layers.js';
+import {pointAt,renderer,textures} from './sphere.js';
 // Orthographic ray-sphere intersection. The map and its pins share a single camera.
 const rad = Math.PI / 180, clamp = (x,a,b) => Math.max(a, Math.min(b,x));
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const delta = x => ((x % 360) + 540) % 360 - 180;
-const fragment = `#version 300 es
-precision highp float;
-uniform vec2 size;
-uniform float radius, lng, lat, night, offsetY;
-uniform sampler2D topo, lights, clouds;
-uniform highp sampler2DArray detail;
-uniform int lookup[200];
-uniform float mixHD;
-out vec4 color;
-const float PI=3.14159265;
-void main(){
-  vec2 p=(gl_FragCoord.xy-0.5*size)/radius;
-  p.y-=offsetY/radius;
-  float d=length(p);
-  vec3 sun=normalize(vec3(-0.79,0.53,0.55));
-  float halo=0.5+0.5*dot(normalize(p+0.00001),sun.xy);
-  if(d>1.0){
-    float h=d-1.0;
-    vec3 sky=mix(vec3(.07,.26,.75),vec3(.27,.68,1.),exp(-85.*h));
-    float alpha=(.72*exp(-108.*h)+.31*exp(-31.*h)+.13*exp(-9.*h))*(.26+.74*halo);
-    color=vec4(sky,alpha);
-    return;
-  }
-  vec3 n=vec3(p,sqrt(max(0.,1.-d*d)));
-  float y=n.y*cos(lat)+n.z*sin(lat);
-  float z=n.z*cos(lat)-n.y*sin(lat);
-  vec2 uv=vec2(fract(.5+(lng+atan(n.x,z))/(2.*PI)), .5-asin(clamp(y,-1.,1.))/PI);
-  float lod=max(0.,log2(float(textureSize(topo,0).x)/(radius*6.28*max(.16,n.z)))-.6);
-  vec3 land=textureLod(topo,uv,lod).rgb;
-  vec3 emit=textureLod(lights,uv,max(0.,lod-.55)).rgb;
-  if(mixHD>0.) {
-    vec2 tile=clamp(uv*vec2(20.,10.),vec2(0.),vec2(19.99999,9.99999));
-    int layer=lookup[int(tile.y)*20+int(tile.x)];
-    if(layer>=0) {
-      vec3 high=texture(detail,vec3(fract(tile),float(layer))).rgb;
-      if(night>.5) emit=mix(emit,high,mixHD);
-      else land=mix(land,high,mixHD);
-    }
-  }
-  float cloud=textureLod(clouds,uv,max(0.,lod-.55)).r;
-  float shade=textureLod(clouds,uv+vec2(-.0015,-.0009),lod).r;
-  float k=dot(n,sun);
-  float lit=smoothstep(-.08,.46,k)*(1.-night);
-  float ocean=smoothstep(.025,.102,land.b-land.r);
-  vec3 water=vec3(.006,.11,.29)+vec3(.07,.31,.45)*land.b;
-  vec3 ground=mix(land*vec3(.96,1.13,1.1)+vec3(.015,.036,.059),water,ocean);
-  ground*=1.-.14*shade;
-  vec3 halfDir=normalize(sun+vec3(0,0,1));
-  float spec=pow(max(0.,dot(n,halfDir)),24.);
-  ground+=vec3(.31,.43,.55)*spec*ocean;
-  float density=(1.-.64*mixHD)*mix(.46,.85,ocean)*cloud*(1.-.54*smoothstep(.82,1.,cloud));
-  vec3 day=mix(ground,vec3(.90,.96,1.),density)*(.53+.62*max(k,0.));
-  float lum=dot(land,vec3(.29,.58,.13));
-  vec3 cities=pow(smoothstep(.12,.86,emit.r),.86)*vec3(1.15,.75,.31);
-  vec3 dark=vec3(.007,.029,.082)+vec3(.12,.23,.34)*lum+vec3(.055,.075,.11)*cloud+cities;
-  vec3 rgb=mix(dark,day,lit);
-  float rim=pow(1.-n.z,2.8);
-  rgb=mix(rgb,vec3(.17,.52,.97),rim*(.4+.51*halo));
-  rgb+=vec3(.31,.60,1.)*pow(1.-n.z,10.)*(.6+.8*halo);
-  rgb+=vec3(.02,.10,.23)*pow(1.-n.z,1.45);
-  color=vec4(rgb,1.);
-}`;
-
-function renderer(canvas,images) {
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true});
-  if(!gl) return software(canvas,images);
-  const program=gl.createProgram();
-  function shader(kind,source) {
-    const shader=gl.createShader(kind);
-    gl.shaderSource(shader,source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
-    gl.attachShader(program,shader);
-  }
-  shader(gl.VERTEX_SHADER,`#version 300 es
-    void main() {
-      vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-      gl_Position=vec4(p,0.,1.);
-    }`);
-  shader(gl.FRAGMENT_SHADER,fragment);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-  gl.useProgram(program);
-  const u=name=>gl.getUniformLocation(program,name);
-  images.forEach((image,i)=>{
-    const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    if(image.width>max) {
-      const c=document.createElement('canvas');
-      c.width=max; c.height=max/2;
-      c.getContext('2d').drawImage(image,0,0,c.width,c.height);
-      image=c;
-    }
-    gl.activeTexture(gl.TEXTURE0+i);
-    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.uniform1i(u(['topo','lights','clouds'][i]),i);
-  });
-  canvas.dataset.engine='webgl2';
-  const updateTiles=tiles(gl,u,canvas);
-  // Render a night-side horizon from the same spherical terrain used on the map.
-  // Preserve the frame for the opening scene without allocating a second WebGL context.
-  const horizon=document.getElementById('horizon');
-  if(horizon && !horizon.parentElement.hidden && canvas.clientWidth){
-    resizeCanvas(canvas,Math.min(devicePixelRatio,2));
-    const w=canvas.width,h=canvas.height,R=w*.95;
-    gl.viewport(0,0,w,h);
-    gl.uniform2f(u('size'),w,h);
-    gl.uniform1f(u('radius'),R);
-    gl.uniform1f(u('offsetY'),-.27*h-R);
-    gl.uniform1f(u('lat'),-20*rad);
-    gl.uniform1f(u('lng'),111*rad);
-    gl.uniform1f(u('night'),1);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-    horizon.width=w;horizon.height=h;
-    horizon.getContext('2d').drawImage(canvas,0,0);
-    gl.uniform1f(u('offsetY'),0);
-    horizon.classList.add('lit');
-  }
-  return (map,moving)=>{
-    const {lat,lon,r,night}=map;
-    updateTiles(map,moving);
-    const ratio=Math.min(2,devicePixelRatio);
-    resizeCanvas(canvas,ratio);
-    gl.viewport(0,0,canvas.width,canvas.height);
-    gl.uniform2f(u('size'),canvas.width,canvas.height);
-    gl.uniform1f(u('radius'),r*ratio);
-    gl.uniform1f(u('lat'),lat*rad);
-    gl.uniform1f(u('lng'),lon*rad);
-    gl.uniform1f(u('night'),night?1:0);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-  };
-}
-
 function resizeCanvas(canvas,ratio){
   const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio);
   if (canvas.width!==w) canvas.width=w;
@@ -153,6 +19,21 @@ function software(canvas,images){
     const g=c.getContext('2d');g.drawImage(image,0,0,w,h);
     return g.getImageData(0,0,w,h).data;
   });
+  // Pre-colour the fixed textures once so dragging only needs a lighting pass.
+  for(let i=0;i<day.length;i+=4){
+    const red=day[i],green=day[i+1],blue=day[i+2];
+    const water=clamp((32-Math.max(red,green-.25*blue))/27,0,1);
+    const cloud=clouds[i]/255, haze=cloud*cloud*(.16+.34*water);
+    const lum=red*.26+green*.62+blue*.12;
+    const light=clamp((dark[i]-31)/190,0,1);
+    day[i]=((red*1.08+2)*(1-water)+4*water)*(1-haze)+237*haze;
+    day[i+1]=((green*1.13+14)*(1-water)+(57+green)*water)*(1-haze)+250*haze;
+    day[i+2]=((blue*1.09+34)*(1-water)+(119+.5*green)*water)*(1-haze)+255*haze;
+    dark[i]=2+.095*lum+9*cloud+320*light;
+    dark[i+1]=9+.25*lum+16*cloud+209*light;
+    dark[i+2]=23+.39*lum+24*cloud+83*light;
+  }
+  const air=[31,112,245],shine=[143,209,255];
   return ({lat,lon,r,night},moving)=>{
     const ratio=Math.min(moving ? .55 : 1.25,(moving?500:1300)/canvas.clientHeight);
     resizeCanvas(canvas,ratio);
@@ -164,20 +45,24 @@ function software(canvas,images){
       if(Math.abs(y)>1.3)continue;
       for(let i=Math.max(0,Math.floor(width/2-1.3*R));i<Math.min(width,width/2+1.3*R);i++){
         const x=(i+.5-width/2)/R,t=x*x+y*y,o=(j*width+i)*4;
+        const sun=-.65*x+.44*y, halo=clamp(.5+.64*sun,0,1);
         if(t>1){
-          out[o]=45; out[o+1]=130; out[o+2]=250;
-          out[o+3]=180*Math.exp(-(t-1)*35)+45*Math.exp(-(t-1)*7);
+          const edge=Math.exp(-(t-1)*51);
+          out[o]=20+119*edge*halo; out[o+1]=84+144*edge*halo; out[o+2]=250;
+          out[o+3]=(225*edge+44*Math.exp(-(t-1)*5))*(.22+.78*halo);
           continue;
         }
         const z=Math.sqrt(1-t);
         const u=(w*(1.5+lon/360+Math.atan2(x,z*b-y*a)/(2*Math.PI)))%w;
         const v=clamp(h*(.5-Math.asin(clamp(y*b+z*a,-1,1))/Math.PI),0,h-1);
         const n=(Math.floor(v)*w+Math.floor(u))*4;
-        const k=-.72*x+.49*y+.50*z,lit=night?0:clamp((k+.05)*2.1,0,1);
-        const cloud=clouds[n]/500,rim=(1-z)**3;
+        const k=sun+.61*z,lit=night?0:clamp((k+.115)*1.9,0,1);
+        const exposure=lit*(.66+.575*Math.max(k,0));
+        const edge=(1-z)*(1-z),rim=edge*(.46+.42*halo);
+        const glint=edge*edge*edge*edge*edge*(.18+halo);
         for(let c=0;c<3;c++) {
-          const dx=(day[n+c]*(1-cloud)+cloud*255)*(.48+.70*Math.max(k,0));
-          out[o+c]=lit*dx+(1-lit)*dark[n+c]+rim*(c+1)*66+5*c;
+          const rgb=exposure*day[n+c]+(1-lit)*dark[n+c];
+          out[o+c]=rgb*(1-rim)+air[c]*rim+shine[c]*glint;
         }
         out[o+3]=255;
       }
@@ -187,21 +72,43 @@ function software(canvas,images){
 }
 
 function stars(canvas) {
-  resizeCanvas(canvas,Math.min(2,devicePixelRatio));
-  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+  const ratio=Math.min(2,devicePixelRatio);
+  resizeCanvas(canvas,ratio);
+  const ctx=canvas.getContext('2d'),W=canvas.clientWidth,H=canvas.clientHeight;
   let seed=1717;
   const rand=()=> (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
   ctx.clearRect(0,0,W,H);
-  for(let i=0;i<canvas.clientWidth*canvas.clientHeight/830;i++){
-    const x=rand()*W,y=rand()*H,b=rand()**7,r=(.24+rand()*.38+b*.48)*W/canvas.clientWidth;
-    ctx.fillStyle=`rgba(${160+Math.floor(rand()*94)},211,255,${.16+rand()*.26+.44*b})`;
+  // Sparse pinpoints, plus a faint diagonal dust band. The seed keeps the sky
+  // stationary through redraws, with no animation loop running behind the map.
+  const palette=['#a1c9ff','#dbebff','#91aeef','#fff0d9','#accfff'];
+  for(let i=0;i<W*H/760;i++){
+    const x=rand()*W;
+    const dust=rand()<.28;
+    const y=dust?H*(.87-.75*x/W+(rand()+rand()+rand()-1.5)*.31):rand()*H;
+    const b=rand()**6,r=.28+rand()*.36+b*(dust ? .24 : .56);
+    const tint=palette[Math.floor(rand()*palette.length)];
+    ctx.globalAlpha=dust ? .18+b*.25 : .2+rand()*.26+b*.46;
+    ctx.fillStyle=tint;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    if(b>.91){
-      const grad=ctx.createRadialGradient(x,y,0,x,y,r*5);
-      grad.addColorStop(0,'#7eb7ff55');grad.addColorStop(1,'#76aaff00');
-      ctx.fillStyle=grad;ctx.fillRect(x-r*5,y-r*5,r*10,r*10);
+    if(!dust&&b>.78){
+      const radius=7*r;
+      const grad=ctx.createRadialGradient(x,y,0,x,y,radius);
+      grad.addColorStop(0,'#c5e3ffaa');grad.addColorStop(.23,'#73acff49');grad.addColorStop(1,'#467dfa00');
+      ctx.fillStyle=grad;ctx.fillRect(x-radius,y-radius,2*radius,2*radius);
+      if(b>.96){
+        ctx.fillStyle='#e0efff';
+        ctx.beginPath();
+        for(let j=0;j<4;j++){
+          const a=j*Math.PI/2;
+          ctx.lineTo(x+4*r*Math.cos(a),y+5*r*Math.sin(a));
+          ctx.lineTo(x+.85*r*Math.cos(a+Math.PI/4),y+.85*r*Math.sin(a+Math.PI/4));
+        }
+        ctx.fill();
+      }
     }
   }
+  ctx.globalAlpha=1;
 }
 
 export class Earth {
@@ -211,6 +118,7 @@ export class Earth {
     this.cb=callbacks;
     this.lon=107;this.lat=26;this.zoom=1;
     this.night=localStorage.getItem('night')==='1';
+    this.nightMix=Number(this.night);
     this.pins=[];this.selection=null;
     this.layers=new Layers(stage.querySelector('#geography'));
     this.quiet=false;
@@ -221,19 +129,81 @@ export class Earth {
     this.resize();
   }
   async init(){
-    const images=await Promise.all(['day','night','clouds'].map(async name=>{
-      const image=new Image();image.src='assets/'+name+'.jpg';await image.decode();return image;
-    }));
-    this.render=renderer(this.canvas,images);
-    await this.layers.init(this);
-    this.canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
-    this.canvas.addEventListener('webglcontextrestored',()=>{this.render=renderer(this.canvas,images);this.draw()});
+    await Promise.all([this.initRenderer(),this.layers.init(this)]);
     this.draw();
+  }
+  get ratio(){return Math.min(2,devicePixelRatio)}
+  async initRenderer(){
+    if(window.Worker && this.canvas.transferControlToOffscreen){
+      try{await this.initWorker();return}
+      catch{this.resetCanvas()}
+    }
+    await this.initLocal();
+  }
+  resetCanvas(){
+    this.worker?.terminate();
+    // A transferred canvas cannot be reclaimed. Keep event handling on the stage.
+    const replacement=this.canvas.cloneNode(false);
+    this.canvas.replaceWith(replacement);
+    this.canvas=replacement;
+  }
+  initWorker(){
+    return new Promise((resolve,reject)=>{
+      const worker=new Worker('./render-worker.js',{type:'module'});
+      this.worker=worker;
+      const surface=this.canvas.transferControlToOffscreen();
+      let ready=false;
+      const timer=setTimeout(()=>fail(),5000);
+      const fail=()=>{
+        if(worker!==this.worker)return;
+        clearTimeout(timer);
+        if(!ready){reject();return}
+        this.render=null;
+        this.resetCanvas();
+        this.initLocal().then(()=>this.draw()).catch(error=>{
+          document.body.dataset.error=String(error);
+          document.getElementById('loading').hidden=false;
+          document.getElementById('loading').textContent='地球渲染失败，请重新启动';
+        });
+      };
+      worker.onerror=fail;
+      worker.onmessage=({data})=>{
+        if(data.error){fail();return}
+        if(data.tiles!=null){this.canvas.dataset.tiles=data.tiles;return}
+        if(data.ready){
+          clearTimeout(timer);
+          ready=true;
+          this.canvas.dataset.thread='worker';
+          this.canvas.dataset.engine='webgl2';
+          this.render=(map,moving=false)=>{
+            const {cx,cy,r,lat,lon,zoom,night,nightMix,ratio}=map;
+            worker.postMessage({cx,cy,r,lat,lon,zoom,night,nightMix,ratio,moving});
+          };
+          resolve();
+        }
+      };
+      worker.postMessage({surface},[surface]);
+    });
+  }
+  async initLocal(){
+    const canvas=this.canvas,images=await textures();
+    canvas.dataset.thread='main';
+    const create=()=>{
+      canvas.dataset.engine='webgl2';
+      this.render=renderer(canvas,images,n=>canvas.dataset.tiles=n)||software(canvas,images);
+    };
+    create();
+    canvas.addEventListener('webglcontextlost',e=>e.preventDefault());
+    canvas.addEventListener('webglcontextrestored',()=>{create();this.draw()});
   }
   resize(){
     this.cx=this.stage.clientWidth/2;
     this.cy=this.stage.clientHeight/2;
-    this.base=Math.max(1,Math.min(this.cx*.86,Math.max(1,this.stage.parentElement.clientHeight/2)*.86));
+    // Keep the globe clear of the log and tool rail, including at the minimum window size.
+    const open=this.stage.parentElement.classList.contains('open');
+    const widthLimit=open?this.cx-86:this.cx*.54;
+    this.base=this.quiet ? .87*Math.min(this.cx,this.cy)
+      : Math.max(1,Math.min(widthLimit,this.cy*.77,this.cy-68));
     this.draw();
   }
   get r(){return this.base*this.zoom}
@@ -251,7 +221,7 @@ export class Earth {
       if(p)pin.el.style.transform=`translate(${p.x}px,${p.y}px)`;
     }
     this.hover.hidden=true;
-    this.cb.zoom(this.zoom);
+    this.cb.zoom(this.zoom,this.lat,this.lon);
   }
   project(city){
     const phi=city.lat*rad, d=(city.lon-this.lon)*rad, a=this.lat*rad;
@@ -261,14 +231,9 @@ export class Earth {
     const y=this.cy-this.r*(u*Math.cos(a)-v*Math.sin(a));
     return x>0&&x<2*this.cx&&y>0&&y<2*this.cy ? {x,y} : null;
   }
-  at(x,y){
-    const u=(x-this.cx)/this.r,v=(this.cy-y)/this.r,a=this.lat*rad;
-    if(u*u+v*v>=1)return null;
-    const z=Math.sqrt(1-u*u-v*v);
-    return {lat:Math.asin(clamp(v*Math.cos(a)+z*Math.sin(a),-1,1))/rad,
-            lon:delta(this.lon+Math.atan2(u,z*Math.cos(a)-v*Math.sin(a))/rad)};
-  }
+  at(x,y){return pointAt(this,x,y)}
   setPins(cities,selection){
+    const changingPanel=!!this.selection!==!!selection;
     this.selection=selection;
     this.layer.replaceChildren();
     const items=cities.map(city=>({city,visited:true}));
@@ -280,13 +245,23 @@ export class Earth {
       if(selected){const s=document.createElement('span');s.textContent=city.name;el.append(s)}
       this.layer.append(el);return {el,city,visited};
     });
-    this.draw();
+    if(!changingPanel||!this.stage.clientWidth){this.draw();return}
+    // Resize the drawing buffer once, then slide all map layers together on the compositor.
+    const {cx,r}=this;
+    this.resize();
+    this.slide?.cancel();
+    if(!reducedMotion.matches&&cx&&cx!==this.cx){
+      this.slide=this.stage.animate([
+        {transform:'translateX('+(cx-this.cx)+'px) scale('+r/this.r+')'},
+        {transform:'none'}
+      ],{duration:selection?340:250,easing:'cubic-bezier(.22,.74,.22,1)'});
+    }
   }
   fly(lat,lon,zoom=this.zoom,duration=620){
     this.cancel();
     const origin=[this.lat,this.lon,this.zoom];
     const diff=delta(lon-this.lon),start=performance.now();
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)duration=1;
+    if(reducedMotion.matches)duration=1;
     const frame=t=>{
       const u=clamp((t-start)/duration,0,1),s=u*u*(3-2*u);
       this.lat=origin[0]+(lat-origin[0])*s;
@@ -318,7 +293,20 @@ export class Earth {
   toggleNight(){
     this.night=!this.night;
     localStorage.setItem('night',this.night?'1':'0');
-    this.draw();
+    cancelAnimationFrame(this.lightFrame);
+    const start=performance.now(),from=this.nightMix,to=Number(this.night);
+    if(reducedMotion.matches || this.canvas.dataset.engine!=='webgl2'){
+      this.nightMix=to;
+      this.draw();
+      return;
+    }
+    const blend=t=>{
+      const u=clamp((t-start)/320,0,1);
+      this.nightMix=from+(to-from)*u*u*(3-2*u);
+      if(this.stage.clientWidth)this.render(this,true);
+      if(u<1)this.lightFrame=requestAnimationFrame(blend);
+    };
+    this.lightFrame=requestAnimationFrame(blend);
   }
   nearPin(x,y){
     let best=Math.max(14,10*this.pinScale),city;
@@ -343,7 +331,10 @@ export class Earth {
   }
   events(){
     let drag;
-    const point=e=>{const b=this.stage.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top}};
+    const point=e=>{
+      const b=this.stage.getBoundingClientRect();
+      return {x:(e.clientX-b.left)*2*this.cx/b.width,y:(e.clientY-b.top)*2*this.cy/b.height};
+    };
     this.stage.onpointerdown=e=>{
       if(e.button!==0||drag)return;
       this.cancel();
@@ -369,9 +360,15 @@ export class Earth {
           if(!city||city.id===this.selection?.id||this.animation)return;
           const p=this.project(city);if(!p)return;
           this.hover.classList.toggle('visited',this.pins.some(v=>v.city.id===city.id&&v.visited));
-          this.hover.querySelector('span').textContent=city.name;
+          const label=this.hover.querySelector('span');
+          this.cb.preview(label,city);
           this.hover.style.transform=`translate(${p.x}px,${p.y}px)`;
           this.hover.hidden=false;
+          // Flip low on the screen if a preview would cover the search box.
+          const margin=label.offsetWidth/2+10;
+          const right=Math.min(this.stage.clientWidth,document.documentElement.clientWidth);
+          label.style.left=(clamp(p.x,margin,right-margin)-p.x)+'px';
+          this.hover.classList.toggle('below',p.y<label.offsetHeight+120);
         },240);
       }
     };

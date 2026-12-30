@@ -1,46 +1,64 @@
-﻿Add-Type -AssemblyName System.Drawing
-$icon = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $PSScriptRoot '..\app.ico')))
-$sizes = @(16,24,32,48,64,128,256)
-$icon.Write([uint16]0)
-$icon.Write([uint16]1)
-$icon.Write([uint16]$sizes.Length)
-$data = [IO.MemoryStream]::new()
-foreach ($size in $sizes) {
-  $img = [Drawing.Bitmap]::new($size, $size)
-  $g = [Drawing.Graphics]::FromImage($img)
-  $g.SmoothingMode='AntiAlias'
-  $g.ScaleTransform($size/100, $size/100)
-  $brush = [Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(0,0),[Drawing.Point]::new(90,95), [Drawing.Color]::FromArgb(62,175,255),[Drawing.Color]::FromArgb(31,64,211))
-  $shape=[Drawing.Drawing2D.GraphicsPath]::new()
-  $shape.AddArc(1,1,48,48,180,90)
-  $shape.AddArc(51,1,48,48,270,90)
-  $shape.AddArc(51,51,48,48,0,90)
-  $shape.AddArc(1,51,48,48,90,90)
-  $shape.CloseFigure()
-  $g.FillPath($brush,$shape)
-  $shape.Dispose()
-  $ice=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Point]::new(46,22),[Drawing.Point]::new(84,78),[Drawing.Color]::White,[Drawing.Color]::FromArgb(119,239,255))
-  $F=[Drawing.Point[]]@(@(22,22),@(43,22),@(48,34),@(34,34),@(32,44),@(49,44),@(46,56),@(29,56),@(25,78),@(11,78) | ForEach-Object {[Drawing.Point]::new($_[0],$_[1])})
-  $Y=[Drawing.Point[]]@(@(46,22),@(60,22),@(67,40),@(80,22),@(95,22),@(71,54),@(66,78),@(52,78),@(57,53) | ForEach-Object {[Drawing.Point]::new($_[0],$_[1])})
-  $g.FillPolygon([Drawing.Brushes]::White,$F)
-  $g.FillPolygon($ice,$Y)
-  $ice.Dispose()
-  $offset = $data.Length
-  $tmp = [IO.MemoryStream]::new()
-  $img.Save($tmp,[Drawing.Imaging.ImageFormat]::Png)
-  $tmp.WriteTo($data)
-  $icon.Write([byte]($size%256))
-  $icon.Write([byte]($size%256))
-  $icon.Write([uint16]0)
-  $icon.Write([uint16]1)
-  $icon.Write([uint16]32)
-  $icon.Write([uint32]$tmp.Length)
-  $icon.Write([uint32](6+16*$sizes.Length+$offset))
-  $tmp.Dispose()
-  $g.Dispose()
-  $img.Dispose()
-  $brush.Dispose()
+using namespace System.Windows
+using namespace System.Windows.Media
+using namespace System.Windows.Media.Imaging
+
+# The F wing is built from the same three paths at every Windows DPI.
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName PresentationCore,PresentationFramework,WindowsBase
+
+$tile=[Geometry]::Parse('M 32,0 H 68 C 92,0 100,8 100,32 V 68 C 100,92 92,100 68,100 H 32 C 8,100 0,92 0,68 V 32 C 0,8 8,0 32,0 Z')
+$letter=[Geometry]::Parse('M 15,84 L 28,33 Q 30,25 38,24 L 90,16 Q 85,34 65,36 L 44,39 L 38,61 Q 34,78 15,84 Z')
+$wing=[Geometry]::Parse('M 46,46 L 73,42 Q 69,57 56,59 L 42,61 Z')
+$blue=[LinearGradientBrush]::new([Color]'#2484ff',[Color]'#0728aa',62.0)
+$cyan=[LinearGradientBrush]::new([Color]'#a8faff',[Color]'#3edde7',116.0)
+$edge=[Pen]::new([SolidColorBrush]::new([Color]'#1914294c'),.65)
+
+function New-WingIconPng([int]$size) {
+    $visual=[DrawingVisual]::new()
+    $draw=$visual.RenderOpen()
+    $draw.PushTransform([ScaleTransform]::new($size/100.0,$size/100.0))
+    $draw.DrawGeometry($blue,$edge,$tile)
+    $draw.DrawGeometry([Brushes]::White,$null,$letter)
+    $draw.DrawGeometry($cyan,$null,$wing)
+    $draw.Pop()
+    $draw.Close()
+    $bitmap=[RenderTargetBitmap]::new($size,$size,96,96,[PixelFormats]::Pbgra32)
+    $bitmap.Render($visual)
+    $encoder=[PngBitmapEncoder]::new()
+    $encoder.Frames.Add([BitmapFrame]::Create($bitmap))
+    $stream=[IO.MemoryStream]::new()
+    try {
+        $encoder.Save($stream)
+        return ,$stream.ToArray()
+    } finally { $stream.Dispose() }
 }
-$icon.Write($data.ToArray())
-$icon.Dispose()
-$data.Dispose()
+
+# Each image in the ICO directory has its own alpha channel and native size.
+$sizes = @(16,20,24,32,40,48,64,96,128,256)
+$stream = [IO.MemoryStream]::new()
+$icon = [IO.BinaryWriter]::new($stream)
+try {
+    $icon.Write([uint16]0)
+    $icon.Write([uint16]1)
+    $icon.Write([uint16]$sizes.Length)
+    $offset = 6+16*$sizes.Length
+    $images = foreach($size in $sizes){
+        $png=New-WingIconPng $size
+        $icon.Write([byte]($size%256))
+        $icon.Write([byte]($size%256))
+        $icon.Write([uint16]0)
+        $icon.Write([uint16]1)
+        $icon.Write([uint16]32)
+        $icon.Write([uint32]$png.Length)
+        $icon.Write([uint32]$offset)
+        $offset+=$png.Length
+        ,$png
+    }
+    foreach($png in $images){ $icon.Write([byte[]]$png) }
+    $icon.Flush()
+    [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot '..\app.ico'),$stream.ToArray())
+    [IO.File]::WriteAllBytes((Join-Path $PSScriptRoot '..\app.png'),$images[-1])
+} finally {
+    $icon.Dispose()
+    $stream.Dispose()
+}
